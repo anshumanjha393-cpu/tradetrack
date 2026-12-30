@@ -23,6 +23,8 @@ import { AnimatedProgress } from '@/components/ui/animated-progress'
 import { Button } from '@/components/ui/button'
 import { Modal, FormField, ModalInput, ModalSelect } from '@/components/ui/modal'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -184,9 +186,11 @@ function BudgetCard({ category, limit, spent, icon: Icon, onDelete, formatCurren
 }
 
 export default function BudgetsPage() {
-  const [budgets, setBudgets] = useState<ApiBudget[]>([])
-  const [transactions, setTransactions] = useState<ApiTransaction[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { budgets: demoBudgets, transactions: demoTransactions, addBudget: addDemoBudget, deleteBudget: deleteDemoBudget } = useDemoData()
+  const [apiBudgets, setApiBudgets] = useState<ApiBudget[]>([])
+  const [apiTransactions, setApiTransactions] = useState<ApiTransaction[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth())
   const [showModal, setShowModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -198,16 +202,24 @@ export default function BudgetsPage() {
   const { toast } = useToast()
 
   const load = () => {
+    if (isDemo) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     Promise.all([api.getBudgets(), api.getTransactions()])
       .then(([b, t]) => {
-        setBudgets(Array.isArray(b) ? b : b.value ?? [])
-        setTransactions(Array.isArray(t) ? t : t.value ?? [])
+        setApiBudgets(Array.isArray(b) ? b : b.value ?? [])
+        setApiTransactions(Array.isArray(t) ? t : t.value ?? [])
         setLoading(false)
       })
       .catch(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [isDemo])
+
+  const budgets = isDemo ? demoBudgets : apiBudgets
+  const transactions = isDemo ? demoTransactions : apiTransactions
 
   const filteredBudgets = budgets.filter((b) => {
     const d = new Date(b.month)
@@ -238,6 +250,18 @@ export default function BudgetsPage() {
 
   const handleAdd = async () => {
     if (!validate()) return
+    if (isDemo) {
+      addDemoBudget({
+        categoryId: form.category,
+        monthlyLimit: parseFloat(form.monthlyLimit),
+        month: form.month,
+      })
+      toast('success', 'Budget added to demo workspace')
+      setForm({ category: '', monthlyLimit: '', month: '' })
+      setFieldErrors({})
+      setShowModal(false)
+      return
+    }
     setSubmitting(true)
     setFormError('')
     try {
@@ -260,6 +284,11 @@ export default function BudgetsPage() {
   }
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      deleteDemoBudget(id)
+      toast('success', 'Budget removed from demo')
+      return
+    }
     try {
       await api.deleteBudget(id)
       toast('success', 'Budget deleted')
@@ -278,37 +307,35 @@ export default function BudgetsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background px-4 py-6 sm:py-8 md:px-8 lg:px-12">
-        <div className="max-w-7xl mx-auto">
-          <PageHeader eyebrow="Budgets" title="Monthly Budgets" description="Track your spending across categories." />
-          <div className="grid grid-cols-1 gap-3 mb-8 sm:gap-4 sm:mb-10 md:grid-cols-3">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="size-9 rounded-2xl bg-secondary sm:size-10" />
-                  <div className="h-3 w-20 rounded bg-secondary" />
-                </div>
-                <div className="h-7 w-32 rounded bg-secondary sm:h-8" />
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-5 sm:py-8 md:px-10 md:py-12">
+        <PageHeader eyebrow="Budgets" title="Monthly Budgets" description="Track your spending across categories." />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="size-9 rounded-2xl bg-secondary sm:size-10" />
+                <div className="h-3 w-20 rounded bg-secondary" />
               </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="h-9 w-9 rounded-2xl bg-secondary sm:h-11 sm:w-11" />
-                  <div className="space-y-2">
-                    <div className="h-4 w-24 rounded bg-secondary" />
-                    <div className="h-3 w-32 rounded bg-secondary" />
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between"><div className="h-3 w-16 rounded bg-secondary" /><div className="h-3 w-20 rounded bg-secondary" /></div>
-                  <div className="h-2 w-full rounded-full bg-secondary" />
+              <div className="h-7 w-32 rounded bg-secondary sm:h-8" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-9 w-9 rounded-2xl bg-secondary sm:h-11 sm:w-11" />
+                <div className="space-y-2">
+                  <div className="h-4 w-24 rounded bg-secondary" />
+                  <div className="h-3 w-32 rounded bg-secondary" />
                 </div>
               </div>
-            ))}
-          </div>
+              <div className="space-y-3">
+                <div className="flex justify-between"><div className="h-3 w-16 rounded bg-secondary" /><div className="h-3 w-20 rounded bg-secondary" /></div>
+                <div className="h-2 w-full rounded-full bg-secondary" />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     )
@@ -323,13 +350,13 @@ export default function BudgetsPage() {
           description="Track your spending across categories and stay on top of your financial goals."
         />
 
-        <section className="grid grid-cols-1 gap-3 mb-8 sm:gap-4 sm:mb-10 md:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
           <SummaryCard title="Total Budgeted" value={totalBudgeted} icon={Wallet} formatCurrency={formatCurrency} />
           <SummaryCard title="Total Spent" value={totalSpent} icon={TrendingDown} formatCurrency={formatCurrency} />
           <SummaryCard title="Remaining" value={remaining} icon={PiggyBank} variant={remaining < 0 ? 'danger' : remaining < totalBudgeted * 0.2 ? 'warning' : 'default'} formatCurrency={formatCurrency} />
         </section>
 
-        <div className="flex justify-end mb-4">
+        <div className="flex justify-end">
           <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target">
             <Plus className="size-4 mr-1" /> Add Budget
           </Button>

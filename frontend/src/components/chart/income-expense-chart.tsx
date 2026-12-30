@@ -18,7 +18,7 @@ export function IncomeExpenseChart() {
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={incomeVsExpense} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+        <BarChart data={incomeVsExpense} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 6" />
           <XAxis
             dataKey="month"

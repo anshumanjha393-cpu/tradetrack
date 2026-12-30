@@ -21,6 +21,8 @@ import { AnimatedProgress } from '@/components/ui/animated-progress'
 import { Button } from '@/components/ui/button'
 import { Modal, FormField, ModalInput } from '@/components/ui/modal'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -81,7 +83,7 @@ function CircularProgress({ percentage, size = 100, strokeWidth = 8 }: {
   return (
     <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <svg className="transform -rotate-90" width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={radius} stroke="rgba(255, 255, 255, 0.1)" strokeWidth={strokeWidth} fill="transparent" />
+        <circle cx={size / 2} cy={size / 2} r={radius} stroke="var(--border)" strokeWidth={strokeWidth} fill="transparent" />
         <circle cx={size / 2} cy={size / 2} r={radius} stroke="var(--primary)" strokeWidth={strokeWidth} fill="transparent"
           strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-1000 ease-out" />
       </svg>
@@ -135,16 +137,16 @@ function GoalCard({ goal, onDelete, formatCurrency }: { goal: ApiGoal; onDelete?
         </div>
 
         <div className="flex items-start gap-4 sm:items-center sm:gap-6">
-          <CircularProgress percentage={percentage} size={80} />
-          <div className="flex-1 space-y-3 sm:space-y-4">
+          <CircularProgress percentage={Math.min(percentage, 100)} size={80} />
+          <div className="min-w-0 flex-1 space-y-3 sm:space-y-4">
             <div>
               <div className="flex items-end justify-between mb-1">
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wide sm:text-xs">Saved</span>
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wide sm:text-xs">Goal</span>
               </div>
-              <div className="flex items-end justify-between">
+              <div className="flex flex-wrap items-end justify-between gap-1">
                 <span className="text-base font-heading font-semibold text-foreground sm:text-xl">{formatCurrency(current)}</span>
-                <span className="text-base font-heading font-semibold text-muted-foreground sm:text-xl">{formatCurrency(target)}</span>
+                <span className="text-sm font-heading font-semibold text-muted-foreground sm:text-xl">{formatCurrency(target)}</span>
               </div>
             </div>
             <div className="space-y-2">
@@ -204,8 +206,10 @@ function GoalCardSkeleton() {
 }
 
 export default function GoalsPage() {
-  const [goals, setGoals] = useState<ApiGoal[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { goals: demoGoals, addGoal: addDemoGoal, deleteGoal: deleteDemoGoal } = useDemoData()
+  const [apiGoals, setApiGoals] = useState<ApiGoal[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const [showModal, setShowModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
@@ -216,15 +220,22 @@ export default function GoalsPage() {
   const { toast } = useToast()
 
   const load = () => {
+    if (isDemo) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     api.getGoals()
       .then((res) => {
-        setGoals(Array.isArray(res) ? res : res.value ?? [])
+        setApiGoals(Array.isArray(res) ? res : res.value ?? [])
         setLoading(false)
       })
       .catch(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [isDemo])
+
+  const goals = isDemo ? demoGoals : apiGoals
 
   const totalSaved = goals.reduce((s, g) => s + Number(g.currentAmount), 0)
   const totalTarget = goals.reduce((s, g) => s + Number(g.targetAmount), 0)
@@ -241,6 +252,20 @@ export default function GoalsPage() {
 
   const handleAdd = async () => {
     if (!validate()) return
+    if (isDemo) {
+      addDemoGoal({
+        name: form.name.trim(),
+        targetAmount: parseFloat(form.targetAmount),
+        currentAmount: parseFloat(form.currentAmount || '0'),
+        targetDate: form.targetDate,
+        icon: form.icon || undefined,
+      })
+      toast('success', 'Goal added to demo workspace')
+      setForm({ name: '', targetAmount: '', currentAmount: '', targetDate: '', icon: '' })
+      setFieldErrors({})
+      setShowModal(false)
+      return
+    }
     setSubmitting(true)
     setFormError('')
     try {
@@ -265,6 +290,11 @@ export default function GoalsPage() {
   }
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      deleteDemoGoal(id)
+      toast('success', 'Goal removed from demo')
+      return
+    }
     try {
       await api.deleteGoal(id)
       toast('success', 'Goal deleted')
@@ -283,25 +313,23 @@ export default function GoalsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background px-4 py-6 sm:py-8 md:px-8 lg:px-12">
-        <div className="max-w-7xl mx-auto">
-          <PageHeader eyebrow="Goals" title="Financial Goals" description="Track your progress toward life's big milestones." />
-          <div className="grid grid-cols-1 gap-3 mb-8 sm:gap-4 sm:mb-10 md:grid-cols-3">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="size-9 rounded-2xl bg-secondary sm:size-10" />
-                  <div className="h-3 w-24 rounded bg-secondary" />
-                </div>
-                <div className="h-7 w-32 rounded bg-secondary sm:h-8" />
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-5 sm:py-8 md:px-10 md:py-12">
+        <PageHeader eyebrow="Goals" title="Financial Goals" description="Track your progress toward life's big milestones." />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="glass rounded-xl p-5 animate-pulse sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="size-9 rounded-2xl bg-secondary sm:size-10" />
+                <div className="h-3 w-24 rounded bg-secondary" />
               </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-            {[...Array(4)].map((_, i) => (
-              <GoalCardSkeleton key={i} />
-            ))}
-          </div>
+              <div className="h-7 w-32 rounded bg-secondary sm:h-8" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+          {[...Array(4)].map((_, i) => (
+            <GoalCardSkeleton key={i} />
+          ))}
         </div>
       </div>
     )
@@ -309,21 +337,20 @@ export default function GoalsPage() {
 
   return (
     <>
-    <div className="min-h-screen bg-background px-4 py-6 sm:py-8 md:px-8 lg:px-12">
-      <div className="max-w-7xl mx-auto">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-5 sm:py-8 md:px-10 md:py-12">
         <PageHeader
           eyebrow="Goals"
           title="Financial Goals"
           description="Track your progress toward life's big milestones. Stay motivated and watch your dreams become reality."
         />
 
-        <section className="grid grid-cols-1 gap-3 mb-8 sm:gap-4 sm:mb-10 md:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
           <SummaryCard title="Goals On Track" value={onTrack} icon={Trophy} subtitle={`of ${goals.length} total goals`} accent format={(n) => String(Math.round(n))} formatCurrency={formatCurrency} />
           <SummaryCard title="Total Saved" value={totalSaved} icon={DollarSign} subtitle="Across all goals" formatCurrency={formatCurrency} />
           <SummaryCard title="Total Target" value={totalTarget} icon={Target} subtitle="Combined goal amount" formatCurrency={formatCurrency} />
         </section>
 
-        <div className="flex justify-end mb-4">
+        <div className="flex justify-end">
           <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target">
             <Plus className="size-4 mr-1" /> Add Goal
           </Button>
@@ -380,12 +407,11 @@ export default function GoalsPage() {
           </div>
         </section>
 
-        <footer className="mt-8 pt-6 border-t border-border sm:mt-12 sm:pt-8">
+        <footer className="pt-6 border-t border-border sm:pt-8">
           <p className="text-xs text-muted-foreground text-center sm:text-sm">
             Goal progress updates in real-time as you save &bull; Last sync: Just now
           </p>
         </footer>
-      </div>
 
       <Modal
         open={showModal}

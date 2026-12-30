@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mail,
@@ -10,6 +10,7 @@ import {
   ArrowRight,
   TrendingUp,
   Quote,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -52,8 +53,10 @@ const validateName = (name: string): boolean => {
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [searchParams] = useSearchParams();
+  const { login, enterDemo } = useAuth();
+  const initialMode: AuthMode = searchParams.get('mode') === 'signup' ? 'signup' : 'login';
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [formData, setFormData] = useState<FormData>({
     fullName: '',
     email: '',
@@ -240,17 +243,17 @@ function AuthPage() {
       <div className="flex-1 flex items-center justify-center p-6 md:p-12">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center justify-center gap-3 mb-10">
+          <Link to="/" className="lg:hidden flex items-center justify-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
               <TrendingUp className="w-6 h-6 text-primary" />
             </div>
             <span className="font-heading text-2xl font-bold text-foreground">TradeTrack</span>
-          </div>
+          </Link>
 
           {/* Auth Card */}
           <motion.div
             layout
-            className="glass rounded-2xl p-8 md:p-10"
+            className="glass rounded-2xl p-6 sm:p-8 md:p-10"
           >
             <AnimatePresence mode="wait">
               {mode === 'login' ? (
@@ -437,8 +440,8 @@ function AuthPage() {
             </form>
 
             {/* Toggle Mode */}
-            <div className="mt-8 text-center">
-              <p className="text-muted-foreground">
+            <div className="mt-6 text-center">
+              <p className="text-muted-foreground text-sm sm:text-base">
                 {mode === 'login' ? (
                   <>
                     Don't have an account?{' '}
@@ -463,6 +466,21 @@ function AuthPage() {
                   </>
                 )}
               </p>
+            </div>
+
+            {/* Instant Demo Entry */}
+            <div className="mt-6 pt-5 border-t border-border">
+              <button
+                type="button"
+                onClick={() => {
+                  enterDemo();
+                  navigate('/');
+                }}
+                className="w-full h-11 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/15 text-primary text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Sparkles className="w-4 h-4" />
+                Try Interactive Demo — No login needed
+              </button>
             </div>
           </motion.div>
 

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { type Category } from '@/lib/data'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { CategoryIcon } from '@/components/category-icon'
@@ -11,22 +13,38 @@ interface Transaction {
   description: string
   amount: string
   date: string
-  category?: { name: string; type: string }
+  category?: { name: string; type: string } | null
   account?: { name: string }
 }
 
 export function RecentTransactions() {
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { transactions: demoTransactions } = useDemoData()
+  const [apiTransactions, setApiTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const formatCurrency = useCurrencyFormatter()
 
   useEffect(() => {
-    api.getTransactions().then((res) => {
-      const list = Array.isArray(res) ? res : res.value ?? []
-      setTransactions(list.slice(0, 6))
+    if (isDemo) {
       setLoading(false)
-    })
-  }, [])
+      return
+    }
+    setLoading(true)
+    api.getTransactions()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res.value ?? []
+        setApiTransactions(list.slice(0, 6))
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoading(false)
+      })
+  }, [isDemo])
+
+  const transactions = useMemo(
+    () => (isDemo ? demoTransactions.slice(0, 6) : apiTransactions),
+    [isDemo, demoTransactions, apiTransactions],
+  )
 
   const renderedItems = useMemo(
     () =>

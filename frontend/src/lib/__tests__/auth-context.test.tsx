@@ -72,4 +72,26 @@ describe('AuthContext', () => {
 
     console.error = consoleError
   })
+
+  it('enterDemo activates demo mode with demo user and exitDemo clears it', () => {
+    sessionStorage.clear()
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    expect(result.current.isDemo).toBe(false)
+
+    act(() => {
+      result.current.enterDemo()
+    })
+
+    expect(result.current.isDemo).toBe(true)
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.user?.name).toBe('Alex Morgan')
+
+    act(() => {
+      result.current.exitDemo()
+    })
+
+    expect(result.current.isDemo).toBe(false)
+    expect(result.current.user).toBeNull()
+  })
 })

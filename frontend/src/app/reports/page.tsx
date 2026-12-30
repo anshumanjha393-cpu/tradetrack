@@ -4,6 +4,8 @@ import { PageHeader } from '@/components/page-header'
 import { CashflowSankey } from '@/components/chart/cashflow-sankey'
 import { IncomeExpenseChart } from '@/components/chart/income-expense-chart'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 
 interface CashflowData {
@@ -44,21 +46,35 @@ function ReportsSkeleton() {
 }
 
 export default function ReportsPage() {
-  const [cashflow, setCashflow] = useState<CashflowData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { cashflow: demoCashflow } = useDemoData()
+  const [apiCashflow, setApiCashflow] = useState<CashflowData | null>(null)
+  const [loading, setLoading] = useState(!isDemo)
   const formatCurrency = useCurrencyFormatter()
 
   useEffect(() => {
-    api.getCashflow().then((res) => {
-      setCashflow(res)
+    if (isDemo) {
       setLoading(false)
-    })
-  }, [])
+      return
+    }
+    setLoading(true)
+    api.getCashflow()
+      .then((res) => {
+        setApiCashflow(res)
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [isDemo])
+
+  const cashflow = isDemo ? demoCashflow : apiCashflow
 
   const totalIncome = cashflow?.totalIncome ?? 0
   const totalExpense = cashflow
     ? cashflow.links
-        .filter((l) => l.target !== 0)
+        .filter((l) => {
+          const hubIdx = cashflow.nodes.findIndex((n) => n.name === 'Cash Flow')
+          return l.source === hubIdx
+        })
         .reduce((s, l) => s + l.value, 0)
     : 0
   const net = totalIncome - totalExpense
@@ -111,11 +127,14 @@ export default function ReportsPage() {
                 All time
               </span>
             </div>
-            <div className="-mx-2 overflow-x-auto sm:mx-0 sm:overflow-x-visible">
-              <div className="min-w-[400px] sm:min-w-0">
+            <div className="-mx-2 overflow-x-auto pb-2 sm:mx-0 sm:overflow-x-visible sm:pb-0">
+              <div className="min-w-[480px] sm:min-w-0">
                 <CashflowSankey data={cashflow} />
               </div>
             </div>
+            <p className="mt-1 text-center text-[10px] text-muted-foreground sm:hidden">
+              Swipe horizontally to view full flow diagram
+            </p>
           </section>
 
           <section className="glass rounded-xl p-5 sm:p-7">

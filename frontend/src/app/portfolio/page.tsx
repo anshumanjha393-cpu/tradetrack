@@ -3,6 +3,8 @@ import { ArrowUpRight, Plus, RefreshCw, AlertTriangle } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { HoldingsTable, type Holding } from '@/components/portfolio/holdings-table'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
@@ -15,8 +17,15 @@ interface PriceSummary {
 }
 
 export default function PortfolioPage() {
-  const [holdings, setHoldings] = useState<Holding[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const {
+    holdings: demoHoldings,
+    addHolding: addDemoHolding,
+    deleteHolding: deleteDemoHolding,
+    refreshHoldingPrices,
+  } = useDemoData()
+  const [apiHoldings, setApiHoldings] = useState<Holding[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const [showModal, setShowModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -28,10 +37,15 @@ export default function PortfolioPage() {
   const { toast } = useToast()
 
   const load = useCallback(() => {
+    if (isDemo) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     api.getHoldings()
       .then((res) => {
         const list = Array.isArray(res) ? res : res.value ?? []
-        setHoldings(list.map((h: any) => ({
+        setApiHoldings(list.map((h: any) => ({
           ...h,
           lastFetched: h.lastFetched ?? null,
           priceSource: 'cached' as const,
@@ -39,12 +53,14 @@ export default function PortfolioPage() {
         setLoading(false)
       })
       .catch(() => setLoading(false))
-  }, [])
+  }, [isDemo])
 
   useEffect(() => { load() }, [load])
 
+  const holdings = isDemo ? demoHoldings : apiHoldings
+
   useEffect(() => {
-    if (holdings.length === 0 || loading) return
+    if (isDemo || holdings.length === 0 || loading) return
 
     const allStale = holdings.every((h) => {
       if (!h.lastFetched) return true
@@ -55,7 +71,7 @@ export default function PortfolioPage() {
       handleRefreshPrices()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holdings, loading])
+  }, [isDemo, holdings, loading])
 
   const totalValue = holdings.reduce((s, h) => s + Number(h.quantity) * Number(h.lastPrice), 0)
   const totalCost = holdings.reduce((s, h) => s + Number(h.quantity) * Number(h.costBasis), 0)
@@ -75,6 +91,19 @@ export default function PortfolioPage() {
 
   const handleAdd = async () => {
     if (!validate()) return
+    if (isDemo) {
+      addDemoHolding({
+        ticker: form.ticker.toUpperCase().trim(),
+        quantity: parseFloat(form.quantity),
+        costBasis: parseFloat(form.costBasis),
+        lastPrice: parseFloat(form.lastPrice),
+      })
+      toast('success', 'Holding added to demo portfolio')
+      setForm({ ticker: '', quantity: '', costBasis: '', lastPrice: '' })
+      setFieldErrors({})
+      setShowModal(false)
+      return
+    }
     setSubmitting(true)
     setFormError('')
     try {
@@ -98,6 +127,11 @@ export default function PortfolioPage() {
   }
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      deleteDemoHolding(id)
+      toast('success', 'Holding removed from demo')
+      return
+    }
     try {
       await api.deleteHolding(id)
       toast('success', 'Holding deleted')
@@ -108,6 +142,15 @@ export default function PortfolioPage() {
   }
 
   const handleRefreshPrices = async () => {
+    if (isDemo) {
+      setRefreshing(true)
+      setTimeout(() => {
+        refreshHoldingPrices()
+        setRefreshing(false)
+        toast('success', 'Demo prices simulated with live market jitter')
+      }, 400)
+      return
+    }
     setRefreshing(true)
     setPriceSummary(null)
     try {
@@ -131,7 +174,7 @@ export default function PortfolioPage() {
 
       const holdingsData = result.holdings ?? result
       if (Array.isArray(holdingsData)) {
-        setHoldings(holdingsData.map((h: any) => ({
+        setApiHoldings(holdingsData.map((h: any) => ({
           ...h,
           lastFetched: h.lastFetched ?? null,
           priceSource: h.priceSource ?? 'cached' as const,
@@ -162,37 +205,40 @@ export default function PortfolioPage() {
       />
 
       <section className="glass rounded-xl p-5 sm:p-7 md:p-9">
-        <div className="flex flex-col gap-5 sm:gap-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground sm:text-sm">
-              Total Portfolio Value
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3 sm:gap-4">
-              <h2 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-5xl">
-                {loading ? '...' : formatCurrency(totalValue)}
-              </h2>
-              {totalCost > 0 && (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium sm:text-sm ${totalPL >= 0 ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'}`}>
-                  <ArrowUpRight className="size-3 sm:size-4" />
-                  {totalPLPct.toFixed(1)}%
-                </span>
-              )}
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground sm:text-sm">
+                Total Portfolio Value
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3 sm:gap-4">
+                <h2 className="font-heading text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                  {loading ? '...' : formatCurrency(totalValue)}
+                </h2>
+                {totalCost > 0 && (
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium sm:text-sm ${totalPL >= 0 ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'}`}>
+                    <ArrowUpRight className="size-3 sm:size-4" />
+                    {totalPLPct.toFixed(1)}%
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Button variant="outline" size="sm" onClick={handleRefreshPrices} disabled={refreshing} className="touch-target flex-1 sm:flex-none">
+                <RefreshCw className={`size-3.5 mr-1 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+              <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target flex-1 sm:flex-none">
+                <Plus className="size-4 mr-1" /> Add Holding
+              </Button>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Button variant="outline" size="sm" onClick={handleRefreshPrices} disabled={refreshing} className="touch-target">
-              <RefreshCw className={`size-3.5 mr-1 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target">
-              <Plus className="size-4 mr-1" /> Add Holding
-            </Button>
-          </div>
-          <dl className="grid grid-cols-3 gap-x-4 gap-y-3 sm:gap-x-10 sm:gap-y-4">
+
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-3 border-t border-border pt-5 sm:gap-x-10 sm:gap-y-4">
             <div>
               <dt className="text-[10px] uppercase tracking-wider text-muted-foreground sm:text-xs">
                 Unrealized P&amp;L
               </dt>
-              <dd className={`mt-1 font-heading text-base sm:text-xl ${totalPL >= 0 ? 'text-success' : 'text-destructive'}`}>
+              <dd className={`mt-1 font-heading text-sm sm:text-xl ${totalPL >= 0 ? 'text-success' : 'text-destructive'}`}>
                 {loading ? '...' : formatCurrency(totalPL, { sign: true })}
               </dd>
             </div>
@@ -200,7 +246,7 @@ export default function PortfolioPage() {
               <dt className="text-[10px] uppercase tracking-wider text-muted-foreground sm:text-xs">
                 Cost Basis
               </dt>
-              <dd className="mt-1 font-heading text-base text-foreground sm:text-xl">
+              <dd className="mt-1 font-heading text-sm text-foreground sm:text-xl">
                 {loading ? '...' : formatCurrency(totalCost, { compact: true })}
               </dd>
             </div>
@@ -208,9 +254,9 @@ export default function PortfolioPage() {
               <dt className="text-[10px] uppercase tracking-wider text-muted-foreground sm:text-xs">
                 Positions
               </dt>
-              <dd className="mt-1 font-heading text-base text-foreground sm:text-xl">
+              <dd className="mt-1 font-heading text-sm text-foreground sm:text-xl">
                 {holdings.length}{' '}
-                {gainers > 0 && <span className="text-xs text-success">({gainers} up)</span>}
+                {gainers > 0 && <span className="text-[11px] text-success sm:text-xs">({gainers} up)</span>}
               </dd>
             </div>
           </dl>

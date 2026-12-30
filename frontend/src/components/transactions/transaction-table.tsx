@@ -3,6 +3,8 @@ import { Search, Plus, Trash2, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { motion } from 'motion/react'
 
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { useToast } from '@/components/ui/toast'
 import { CategoryIcon } from '@/components/category-icon'
@@ -46,9 +48,16 @@ interface Account {
 }
 
 export function TransactionsTable() {
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [accounts, setAccounts] = useState<Account[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const {
+    transactions: demoTransactions,
+    accounts: demoAccounts,
+    addTransaction: addDemoTransaction,
+    deleteTransaction: deleteDemoTransaction,
+  } = useDemoData()
+  const [apiTransactions, setApiTransactions] = useState<Transaction[]>([])
+  const [apiAccounts, setApiAccounts] = useState<Account[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<(typeof categories)[number]>('All')
   const [range, setRange] = useState<(typeof ranges)[number]['value']>('all')
@@ -61,10 +70,15 @@ export function TransactionsTable() {
   const { toast } = useToast()
 
   const load = () => {
+    if (isDemo) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     Promise.all([api.getTransactions(), api.getAccounts()])
       .then(([t, a]) => {
         const list = Array.isArray(t) ? t : t.value ?? []
-        setTransactions(
+        setApiTransactions(
           list.map((tx: any) => ({
             id: tx.id,
             name: tx.description,
@@ -74,7 +88,7 @@ export function TransactionsTable() {
             accountId: tx.accountId,
           })),
         )
-        setAccounts(Array.isArray(a) ? a : a.value ?? [])
+        setApiAccounts(Array.isArray(a) ? a : a.value ?? [])
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -82,7 +96,21 @@ export function TransactionsTable() {
 
   useEffect(() => {
     load()
-  }, [])
+  }, [isDemo])
+
+  const transactions: Transaction[] = useMemo(() => {
+    if (!isDemo) return apiTransactions
+    return demoTransactions.map((tx) => ({
+      id: tx.id,
+      name: tx.description,
+      category: tx.category?.name ?? 'Uncategorized',
+      amount: parseFloat(tx.amount),
+      date: tx.date,
+      accountId: tx.accountId,
+    }))
+  }, [isDemo, apiTransactions, demoTransactions])
+
+  const accounts: Account[] = isDemo ? demoAccounts : apiAccounts
 
   const filtered = useMemo(() => {
     const now = new Date()
@@ -115,6 +143,18 @@ export function TransactionsTable() {
 
   const handleAdd = async () => {
     if (!validate()) return
+    if (isDemo) {
+      addDemoTransaction({
+        accountId: form.accountId,
+        description: form.description.trim(),
+        amount: parseFloat(form.amount),
+        date: form.date,
+        categoryId: form.categoryId || undefined,
+      })
+      toast('success', 'Transaction added to demo workspace')
+      resetForm()
+      return
+    }
     setSubmitting(true)
     setFormError('')
     try {
@@ -137,6 +177,11 @@ export function TransactionsTable() {
   }
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      deleteDemoTransaction(id)
+      toast('success', 'Transaction removed from demo')
+      return
+    }
     try {
       await api.deleteTransaction(id)
       toast('success', 'Transaction deleted')
@@ -202,14 +247,14 @@ export function TransactionsTable() {
             className="w-full rounded-2xl border border-border bg-secondary/50 py-2.5 pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {ranges.map((r) => (
             <button
               key={r.value}
               type="button"
               onClick={() => setRange(r.value)}
               className={cn(
-                'touch-target rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
+                'rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
                 range === r.value
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-secondary text-muted-foreground hover:text-foreground',
@@ -218,7 +263,7 @@ export function TransactionsTable() {
               {r.label}
             </button>
           ))}
-          <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target hidden sm:flex">
+          <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="hidden sm:flex ml-auto lg:ml-0">
             <Plus className="size-3.5 mr-1" /> Add
           </Button>
         </div>
@@ -384,11 +429,11 @@ export function TransactionsTable() {
         </span>
       </div>
 
-      {/* Mobile FAB */}
+      {/* Mobile FAB — positioned cleanly above bottom tab bar */}
       <button
         type="button"
         onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }}
-        className="fixed bottom-6 right-6 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95 md:hidden"
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95 md:hidden"
         aria-label="Add transaction"
       >
         <Plus className="size-6" />

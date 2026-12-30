@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { PerformanceChart } from '@/components/chart/performance-chart'
 import { AnimatedCounter } from '@/components/ui/animated-counter'
@@ -15,16 +17,29 @@ interface Summary {
 }
 
 export function NetWorthCard() {
-  const [summary, setSummary] = useState<Summary | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { summary: demoSummary } = useDemoData()
+  const [apiSummary, setApiSummary] = useState<Summary | null>(null)
+  const [loading, setLoading] = useState(!isDemo)
   const formatCurrency = useCurrencyFormatter()
 
   useEffect(() => {
-    api.getSummary().then((data) => {
-      setSummary(data)
+    if (isDemo) {
       setLoading(false)
-    })
-  }, [])
+      return
+    }
+    setLoading(true)
+    api.getSummary()
+      .then((data) => {
+        setApiSummary(data)
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoading(false)
+      })
+  }, [isDemo])
+
+  const summary = isDemo ? demoSummary : apiSummary
 
   const derived = useMemo(() => {
     const netWorth = summary?.netWorth ?? 0

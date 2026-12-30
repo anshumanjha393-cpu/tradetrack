@@ -22,7 +22,7 @@ export function AnimatedCounter({
   className,
 }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const inView = useInView(ref, { once: true, margin: '-40px' })
+  const inView = useInView(ref, { once: true, amount: 'some' })
   const mv = useMotionValue(0)
 
   const formatValue = useCallback((n: number): string => {

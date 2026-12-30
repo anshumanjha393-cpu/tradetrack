@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Wallet, TrendingDown, PiggyBank, LineChart } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { StatCard } from '@/components/ui/stat-card'
 import { AnimatedCounter } from '@/components/ui/animated-counter'
@@ -13,12 +15,17 @@ interface Summary {
 }
 
 export function StatCards() {
-  const [summary, setSummary] = useState<Summary | null>(null)
+  const { isDemo } = useAuth()
+  const { summary: demoSummary } = useDemoData()
+  const [apiSummary, setApiSummary] = useState<Summary | null>(null)
   const formatCurrency = useCurrencyFormatter()
 
   useEffect(() => {
-    api.getSummary().then(setSummary).catch(() => {})
-  }, [])
+    if (isDemo) return
+    api.getSummary().then(setApiSummary).catch(() => {})
+  }, [isDemo])
+
+  const summary = isDemo ? demoSummary : apiSummary
 
   const stats = useMemo(() => {
     const income = summary?.monthlyIncome ?? 0

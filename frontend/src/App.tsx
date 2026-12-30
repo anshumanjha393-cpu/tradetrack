@@ -1,8 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Sidebar } from './components/sidebar'
+import { DemoBanner } from './components/demo-banner'
 import { ProtectedRoute, PublicRoute } from './components/protected-route'
+import { useAuth } from './lib/auth-context'
+import LandingPage, { DemoEntryPage } from './app/landing/page'
 import './index.css'
 
 const DashboardPage = lazy(() => import('./app/page'))
@@ -22,6 +25,14 @@ function PageLoader() {
   )
 }
 
+function HomeRoute() {
+  const { isAuthenticated, isDemo } = useAuth()
+  if (isAuthenticated || isDemo) {
+    return <DashboardPage />
+  }
+  return <LandingPage />
+}
+
 function AnimatedRoutes() {
   const location = useLocation()
 
@@ -33,18 +44,21 @@ function AnimatedRoutes() {
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8 }}
         transition={{ duration: 0.18, ease: 'easeInOut' }}
-        className="min-h-full"
+        className="min-h-full w-full"
       >
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>
             <Route path="/auth" element={<PublicRoute><AuthPage /></PublicRoute>} />
-            <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+            <Route path="/demo" element={<DemoEntryPage />} />
+            <Route path="/welcome" element={<LandingPage />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/accounts" element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
             <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
             <Route path="/portfolio" element={<ProtectedRoute><PortfolioPage /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
             <Route path="/budgets" element={<ProtectedRoute><BudgetsPage /></ProtectedRoute>} />
             <Route path="/goals" element={<ProtectedRoute><GoalsPage /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </motion.div>
@@ -54,10 +68,16 @@ function AnimatedRoutes() {
 
 function Layout() {
   const location = useLocation()
-  const showSidebar = location.pathname !== '/auth'
+  const { isAuthenticated, isDemo } = useAuth()
+  const isAppRoute = isAuthenticated || isDemo
+  const showShell =
+    isAppRoute &&
+    location.pathname !== '/auth' &&
+    location.pathname !== '/demo' &&
+    location.pathname !== '/welcome'
 
   return (
-    <div className="flex min-h-svh bg-background">
+    <div className="flex min-h-svh flex-col bg-background lg:flex-row">
       {/* Skip-to-content accessibility link */}
       <a
         href="#main-content"
@@ -66,8 +86,12 @@ function Layout() {
         Skip to main content
       </a>
 
-      {showSidebar && <Sidebar />}
-      <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
+      {showShell && <Sidebar />}
+      <main
+        id="main-content"
+        className={showShell ? 'min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0' : 'min-w-0 flex-1'}
+      >
+        {showShell && isDemo && <DemoBanner />}
         <AnimatedRoutes />
       </main>
     </div>

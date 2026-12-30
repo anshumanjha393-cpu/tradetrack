@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useState, ReactNode, useCallback } from 'react'
 import { getToken, removeToken, setToken } from './api'
+import { DEMO_USER } from './demo-data'
 
 interface User {
   id: string
@@ -13,13 +14,18 @@ interface AuthContextType {
   login: (token: string, user: User) => void
   logout: () => void
   isAuthenticated: boolean
+  isDemo: boolean
+  enterDemo: () => void
+  exitDemo: () => void
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
 
+const DEMO_STORAGE_KEY = 'tradetrack_demo_mode'
+
 /**
- * Provides authentication state (user, token) to the component tree.
- * Persists token and user to localStorage for session recovery.
+ * Provides authentication state (user, token) and interactive demo mode state
+ * to the component tree. Persists token and user to localStorage for session recovery.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(getToken())
@@ -27,28 +33,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const stored = localStorage.getItem('user')
     return stored ? JSON.parse(stored) : null
   })
+  const [isDemo, setIsDemo] = useState<boolean>(
+    () => !getToken() && sessionStorage.getItem(DEMO_STORAGE_KEY) === 'true',
+  )
 
-  const login = (token: string, user: User) => {
+  const login = useCallback((token: string, user: User) => {
+    sessionStorage.removeItem(DEMO_STORAGE_KEY)
+    setIsDemo(false)
     setToken(token)
     localStorage.setItem('user', JSON.stringify(user))
     setTokenState(token)
     setUser(user)
-  }
+  }, [])
 
-  const logout = () => {
+  const logout = useCallback(() => {
     removeToken()
     localStorage.removeItem('user')
+    sessionStorage.removeItem(DEMO_STORAGE_KEY)
+    setIsDemo(false)
     setTokenState(null)
     setUser(null)
-  }
+  }, [])
+
+  const enterDemo = useCallback(() => {
+    sessionStorage.setItem(DEMO_STORAGE_KEY, 'true')
+    setIsDemo(true)
+  }, [])
+
+  const exitDemo = useCallback(() => {
+    sessionStorage.removeItem(DEMO_STORAGE_KEY)
+    setIsDemo(false)
+  }, [])
 
   return (
     <AuthContext.Provider value={{
-      user,
+      user: isDemo && !token ? DEMO_USER : user,
       token,
       login,
       logout,
       isAuthenticated: !!token,
+      isDemo: isDemo && !token,
+      enterDemo,
+      exitDemo,
     }}>
       {children}
     </AuthContext.Provider>

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider } from './lib/auth-context.tsx'
+import { DemoDataProvider } from './lib/demo-data-context.tsx'
 import { CurrencyProvider } from './lib/currency-context.tsx'
 import { ThemeProvider } from './lib/theme-context.tsx'
 import { ToastProvider } from './components/ui/toast.tsx'
@@ -13,11 +14,13 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
-          <CurrencyProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
-          </CurrencyProvider>
+          <DemoDataProvider>
+            <CurrencyProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </CurrencyProvider>
+          </DemoDataProvider>
         </AuthProvider>
       </ThemeProvider>
     </ErrorBoundary>

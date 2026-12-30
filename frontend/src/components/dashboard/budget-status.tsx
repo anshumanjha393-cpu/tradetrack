@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 
 interface Budget {
@@ -17,21 +19,39 @@ interface Transaction {
 }
 
 export function BudgetStatus() {
-  const [budgets, setBudgets] = useState<Budget[]>([])
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { budgets: demoBudgets, transactions: demoTransactions } = useDemoData()
+  const [apiBudgets, setApiBudgets] = useState<Budget[]>([])
+  const [apiTransactions, setApiTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const formatCurrency = useCurrencyFormatter()
 
   useEffect(() => {
-    Promise.all([api.getBudgets(), api.getTransactions()]).then(([b, t]) => {
-      setBudgets(Array.isArray(b) ? b : b.value ?? [])
-      setTransactions(Array.isArray(t) ? t : t.value ?? [])
+    if (isDemo) {
       setLoading(false)
-    })
-  }, [])
+      return
+    }
+    setLoading(true)
+    Promise.all([api.getBudgets(), api.getTransactions()])
+      .then(([b, t]) => {
+        setApiBudgets(Array.isArray(b) ? b : b.value ?? [])
+        setApiTransactions(Array.isArray(t) ? t : t.value ?? [])
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoading(false)
+      })
+  }, [isDemo])
 
   const now = useMemo(() => new Date(), [])
   const currentMonth = now.getMonth()
+
+  const budgets = useMemo(() => {
+    if (!isDemo) return apiBudgets
+    return demoBudgets.filter((b) => new Date(b.month).getMonth() === currentMonth)
+  }, [isDemo, apiBudgets, demoBudgets, currentMonth])
+
+  const transactions = isDemo ? demoTransactions : apiTransactions
 
   const spentByCategory = useMemo(() => {
     const map: Record<string, number> = {}
@@ -81,12 +101,13 @@ export function BudgetStatus() {
         {budgets.map((b) => {
           const limit = parseFloat(b.monthlyLimit)
           const spent = spentByCategory[b.category.name] || 0
-          const pct = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0
+          const rawPct = limit > 0 ? (spent / limit) * 100 : 0
+          const pct = Math.min(rawPct, 100)
           return (
             <div key={b.id}>
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="text-xs font-medium text-foreground sm:text-sm">{b.category.name}</span>
-                <span className="text-[10px] tabular-nums text-muted-foreground sm:text-xs">
+                <span className="truncate text-xs font-medium text-foreground sm:text-sm">{b.category.name}</span>
+                <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground sm:text-xs">
                   {formatCurrency(spent)} / {formatCurrency(limit)}
                 </span>
               </div>
@@ -95,7 +116,7 @@ export function BudgetStatus() {
                   className="h-full rounded-full transition-all duration-500"
                   style={{
                     width: `${pct}%`,
-                    backgroundColor: pct > 100 ? '#FF1744' : pct > 80 ? '#FF6600' : 'var(--primary)',
+                    backgroundColor: rawPct > 100 ? '#FF1744' : rawPct > 80 ? '#FF6600' : 'var(--primary)',
                   }}
                 />
               </div>

@@ -171,13 +171,17 @@
         @apply border-border outline-ring/50;
     }
 
-    body {
-        @apply bg-background text-foreground;
-        transition: background-color 0.25s ease, color 0.15s ease;
-    }
-
     html {
         @apply font-sans;
+        overflow-x: clip;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        @apply bg-background text-foreground antialiased;
+        overflow-x: clip;
+        min-height: 100svh;
+        transition: background-color 0.25s ease, color 0.15s ease;
     }
 
     h1, h2, h3, h4, h5, h6 {
@@ -196,6 +200,16 @@
 @utility glass {
     background: linear-gradient(160deg, var(--glass-bg-from), var(--glass-bg-to));
     border: 1px solid var(--glass-border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.light .glass {
+    box-shadow: 0 1px 3px rgba(17, 17, 17, 0.04), 0 8px 24px -12px rgba(17, 17, 17, 0.06);
+}
+
+/* Safe area helper for mobile bottom nav */
+.pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* ── Mobile ────────────────────────────────────────────────── */

@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { useDemoData } from '@/lib/demo-data-context'
 import { useCurrencyFormatter } from '@/lib/use-currency-formatter'
 import { useToast } from '@/components/ui/toast'
 import { PageHeader } from '@/components/page-header'
@@ -94,8 +96,10 @@ function AccountCardSkeleton() {
 }
 
 export default function AccountsPage() {
-  const [accounts, setAccounts] = useState<Account[]>([])
-  const [loading, setLoading] = useState(true)
+  const { isDemo } = useAuth()
+  const { accounts: demoAccounts, addAccount: addDemoAccount, deleteAccount: deleteDemoAccount } = useDemoData()
+  const [apiAccounts, setApiAccounts] = useState<Account[]>([])
+  const [loading, setLoading] = useState(!isDemo)
   const [showModal, setShowModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
@@ -106,16 +110,23 @@ export default function AccountsPage() {
   const { toast } = useToast()
 
   const load = () => {
+    if (isDemo) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     api.getAccounts()
       .then((res) => {
         const list = Array.isArray(res) ? res : res.value ?? []
-        setAccounts(list)
+        setApiAccounts(list)
         setLoading(false)
       })
       .catch(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [isDemo])
+
+  const accounts = isDemo ? demoAccounts : apiAccounts
 
   const totalBalance = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0)
   const totalAssets = accounts.reduce((sum, a) => {
@@ -137,6 +148,18 @@ export default function AccountsPage() {
 
   const handleAdd = async () => {
     if (!validate()) return
+    if (isDemo) {
+      addDemoAccount({
+        name: form.name.trim(),
+        type: form.type,
+        balance: parseFloat(form.balance),
+      })
+      toast('success', 'Account added to demo workspace')
+      setForm({ name: '', type: 'checking', balance: '' })
+      setFieldErrors({})
+      setShowModal(false)
+      return
+    }
     setSubmitting(true)
     setFormError('')
     try {
@@ -159,6 +182,11 @@ export default function AccountsPage() {
   }
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      deleteDemoAccount(id)
+      toast('success', 'Account removed from demo')
+      return
+    }
     try {
       await api.deleteAccount(id)
       toast('success', 'Account deleted')
@@ -184,7 +212,7 @@ export default function AccountsPage() {
           description="A comprehensive view of all your financial accounts in one place."
         />
 
-        <section className="grid grid-cols-1 gap-3 mb-8 sm:gap-4 sm:mb-10 md:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
           <StatCard icon={DollarSign} label="Total Balance">
             <p className="text-xl font-heading font-semibold text-foreground sm:text-2xl md:text-3xl">
               <AnimatedCounter value={totalBalance} format={(n) => formatCurrency(Math.round(n))} />
@@ -205,7 +233,7 @@ export default function AccountsPage() {
           </StatCard>
         </section>
 
-        <div className="flex justify-end mb-4">
+        <div className="flex justify-end">
           <Button size="sm" onClick={() => { setShowModal(true); setFormError(''); setFieldErrors({}) }} className="touch-target">
             <Plus className="size-4 mr-1" /> Add Account
           </Button>

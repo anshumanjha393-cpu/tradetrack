@@ -56,13 +56,13 @@ export function CashflowSankey({ data: apiData }: { data: CashflowData }) {
   }
 
   return (
-    <div className="h-[200px] w-full sm:h-[360px]">
+    <div className="h-[240px] w-full sm:h-[360px]">
       <ResponsiveContainer width="100%" height="100%">
         <Sankey
           data={{ nodes: apiData.nodes, links: apiData.links }}
-          nodePadding={26}
+          nodePadding={22}
           nodeWidth={12}
-          margin={{ top: 12, right: 90, bottom: 12, left: 90 }}
+          margin={{ top: 12, right: 92, bottom: 12, left: 72 }}
           link={{ stroke: 'var(--primary)', strokeOpacity: 0.25 }}
           node={<SankeyNode x={0} y={0} width={0} height={0} index={0} payload={{ name: '' }} containerWidth={0} />}
         >

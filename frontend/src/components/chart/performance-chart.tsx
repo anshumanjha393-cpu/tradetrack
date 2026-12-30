@@ -20,11 +20,11 @@ export function PerformanceChart() {
       className="h-full w-full"
       initial={{ opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={performance} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+        <AreaChart data={performance} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
 
           <defs>
             <linearGradient id="primaryFill" x1="0" y1="0" x2="0" y2="1">

@@ -1,11 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Sidebar } from './components/sidebar'
 import { DemoBanner } from './components/demo-banner'
 import { ProtectedRoute, PublicRoute } from './components/protected-route'
 import { useAuth } from './lib/auth-context'
-import LandingPage, { DemoEntryPage } from './app/landing/page'
+import LandingPage from './app/landing/page'
 import './index.css'
 
 const DashboardPage = lazy(() => import('./app/page'))
@@ -33,6 +33,16 @@ function HomeRoute() {
   return <LandingPage />
 }
 
+function DemoRoute() {
+  const { isDemo, enterDemo } = useAuth()
+
+  useEffect(() => {
+    if (!isDemo) enterDemo()
+  }, [enterDemo, isDemo])
+
+  return isDemo ? <DashboardPage /> : <PageLoader />
+}
+
 function AnimatedRoutes() {
   const location = useLocation()
 
@@ -49,7 +59,8 @@ function AnimatedRoutes() {
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>
             <Route path="/auth" element={<PublicRoute><AuthPage /></PublicRoute>} />
-            <Route path="/demo" element={<DemoEntryPage />} />
+            <Route path="/demo" element={<DemoRoute />} />
+            <Route path="/auth/demo" element={<DemoRoute />} />
             <Route path="/welcome" element={<LandingPage />} />
             <Route path="/" element={<HomeRoute />} />
             <Route path="/accounts" element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
@@ -73,7 +84,6 @@ function Layout() {
   const showShell =
     isAppRoute &&
     location.pathname !== '/auth' &&
-    location.pathname !== '/demo' &&
     location.pathname !== '/welcome'
 
   return (

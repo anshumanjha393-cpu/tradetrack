@@ -77,7 +77,7 @@ function Layout() {
     location.pathname !== '/welcome'
 
   return (
-    <div className="flex min-h-svh flex-col bg-background lg:flex-row">
+    <div className="flex min-h-svh w-full min-w-0 flex-col bg-background lg:flex-row">
       {/* Skip-to-content accessibility link */}
       <a
         href="#main-content"
@@ -89,7 +89,7 @@ function Layout() {
       {showShell && <Sidebar />}
       <main
         id="main-content"
-        className={showShell ? 'min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0' : 'min-w-0 flex-1'}
+        className={showShell ? 'w-full min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0' : 'w-full min-w-0 flex-1'}
       >
         {showShell && isDemo && <DemoBanner />}
         <AnimatedRoutes />

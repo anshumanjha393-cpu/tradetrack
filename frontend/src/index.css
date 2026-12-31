@@ -175,6 +175,13 @@
         @apply font-sans;
         overflow-x: clip;
         -webkit-text-size-adjust: 100%;
+        min-width: 320px;
+    }
+
+    #root {
+        min-height: 100svh;
+        width: 100%;
+        min-width: 0;
     }
 
     body {

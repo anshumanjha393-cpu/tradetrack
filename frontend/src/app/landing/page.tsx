@@ -114,7 +114,7 @@ export default function LandingPage() {
 
       {/* Navbar */}
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-10">
           <Link to="/" className="flex shrink-0 items-center gap-2.5">
             <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30">
               <span className="font-heading text-lg font-bold">T</span>
@@ -124,7 +124,7 @@ export default function LandingPage() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {/* Currency Switcher */}
             <div className="hidden h-9 items-center gap-0.5 rounded-xl border border-border bg-card/60 p-0.5 sm:flex">
               {(['USD', 'INR'] as const).map((c) => (
@@ -163,16 +163,17 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={handleLaunchDemo}
-              className="hidden h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition-colors hover:bg-primary/90 sm:inline-flex"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-md shadow-primary/25 transition-colors hover:bg-primary/90 sm:px-4 sm:text-sm"
             >
               <Sparkles className="size-3.5" />
-              Live Demo
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Live Demo</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10">
+      <main className="relative z-10 w-full min-w-0">
         {/* Hero */}
         <section className="mx-auto max-w-6xl px-4 pb-12 pt-12 text-center sm:px-6 sm:pb-16 sm:pt-20 lg:px-10 lg:pt-24">
           <motion.div

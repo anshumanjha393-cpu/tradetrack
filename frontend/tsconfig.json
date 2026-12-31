@@ -30,7 +30,9 @@
   "include": [
     "src"
   ],
-  "exclude": [],
+  "exclude": [
+    "src/app"
+  ],
   "references": [
     {
       "path": "./tsconfig.node.json"

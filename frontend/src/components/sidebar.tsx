@@ -48,7 +48,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       {navItems.map((item) => {
         const Icon = item.icon
         const isActive =
-          item.href !== '/' ? location.pathname === item.href : location.pathname === '/'
+          item.href !== '/'
+            ? location.pathname === item.href
+            : ['/', '/demo', '/auth/demo'].includes(location.pathname)
 
         return (
           <Link
@@ -129,7 +131,9 @@ export function Sidebar() {
           {bottomNavItems.map((item) => {
             const Icon = item.icon
             const isActive =
-              item.href !== '/' ? location.pathname === item.href : location.pathname === '/'
+              item.href !== '/'
+                ? location.pathname === item.href
+                : ['/', '/demo', '/auth/demo'].includes(location.pathname)
             return (
               <Link
                 key={item.href}

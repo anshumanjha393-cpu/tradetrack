@@ -3,6 +3,7 @@ import { NetWorthCard } from '@/components/dashboard/net-worth-card'
 import { StatCards } from '@/components/dashboard/stat-cards'
 import { RecentTransactions } from '@/components/dashboard/recent-transactions'
 import { BudgetStatus } from '@/components/dashboard/budget-status'
+import { DemoFeatureOverview } from '@/components/dashboard/demo-feature-overview'
 import { useAuth } from '@/lib/auth-context'
 
 function getGreeting(): string {
@@ -13,7 +14,7 @@ function getGreeting(): string {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const firstName = user?.name?.split(' ')[0] || 'there'
 
   return (
@@ -29,6 +30,7 @@ export default function DashboardPage() {
         <RecentTransactions />
         <BudgetStatus />
       </div>
+      {isDemo && <DemoFeatureOverview />}
     </div>
   )
 }
